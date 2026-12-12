@@ -18,7 +18,7 @@ spec:
   spec: 
     containers:
     - name: mavenwebappcontainer
-      image: vamshi567/tcs-project
+      image: vamshi567/tcs-project:10
       imagePullPolicy: Always
       ports:
       - containerPort: 8080
