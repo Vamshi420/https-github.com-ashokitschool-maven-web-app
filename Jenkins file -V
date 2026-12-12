@@ -1,54 +1,38 @@
 pipeline {
     agent any
-
-    environment {
-        SONARQUBE_URL = 'http://13.201.71.11:9000'
-        SONARQUBE_TOKEN = credentials('SONAR_TOKEN')
-        TOMCAT_CRED = credentials('TOMCAT_CREDS')
-        PROJECT_NAME = 'myweb'
+    
+    tools{
+        maven "Maven-3.10.3"
     }
-
     stages {
-        stage('Checkout Code') {
+        stage('Clone Repo') {
             steps {
                 git 'https://github.com/Vamshi420/https-github.com-ashokitschool-maven-web-app.git'
             }
         }
-
-        stage('Build with Maven') {
+        stage('Maven Build') {
             steps {
-                sh 'mvn clean install'
+                sh 'mvn clean package'
             }
         }
-
-        stage('SonarQube Analysis') {
+        stage('Docker Image') {
             steps {
-                withSonarQubeEnv('SonarQube') {
-                    sh """
-                        mvn sonar:sonar \
-                        -Dsonar.projectKey=${PROJECT_NAME} \
-                        -Dsonar.host.url=${SONARQUBE_URL} \
-                        -Dsonar.login=${SONARQUBE_TOKEN}
-                    """
-                }
+                sh 'docker build -t vamshi567/tcs-project:10 .'
             }
         }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
+        stage('Docker Push') {
+           steps {
+              withCredentials([string(credentialsId: 'dockerhub', variable: 'dockerhub')]) {
+                  sh '''
+                      echo "$dockerhub" | docker login -u vamshi567 --password-stdin
+                      docker push vamshi567/tcs-project:10
+                  '''
+              }
+           } 
         }
-
-        stage('Deploy to Tomcat') {
+        stage('K8S Deploy') {
             steps {
-                sh """
-                    curl --user ${TOMCAT_CRED_USR}:${TOMCAT_CRED_PSW} \
-                         --upload-file target/*.war \
-                         http://13.233.9.189:8080/manager/text/deploy?path=/myweb&update=true
-                """
+                sh 'kubectl apply -f k8s-deploy.yml'
             }
         }
     }
